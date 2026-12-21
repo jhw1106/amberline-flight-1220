@@ -109,7 +109,7 @@ export function drawCockpit(ctx, W, H, a, state, time) {
   // Panel placard.
   ctx.fillStyle = '#ffb347'; ctx.textAlign = 'center';
   ctx.font = `800 ${Math.round(H * 0.021)}px "Avenir Next", sans-serif`;
-  ctx.fillText('AMBERLINE  ·  AM-09', W * 0.5, panelY + 17);
+  ctx.fillText(`AMBERLINE  ·  ${(a.plane?.name ?? 'AM-09 Kestrel').toUpperCase()}`, W * 0.5, panelY + 17);
 
   const r = H * 0.071;
   const gy = panelY + H * 0.128;
@@ -120,7 +120,7 @@ export function drawCockpit(ctx, W, H, a, state, time) {
   const gy2 = gy + H * 0.152;
   gauge(ctx, W * 0.315, gy2, r * 0.82, a.vy * 60, -900, 900, 'CLIMB', 'm/min');
   gauge(ctx, W * 0.435, gy2, r * 0.82, a.throttle * 27, 0, 27, 'RPM', '×100', 25);
-  gauge(ctx, W * 0.555, gy2, r * 0.82, a.fuel, 0, 100, 'FUEL', '%');
+  gauge(ctx, W * 0.555, gy2, r * 0.82, a.fuel / Math.max(1, a.fuelCap ?? 100) * 100, 0, 100, 'FUEL', '%');
   gauge(ctx, W * 0.675, gy2, r * 0.82, a.gForce, 0, 4, 'LOAD', 'g', 3.2);
 
   drawGps(ctx, W * 0.082, panelY + H * 0.075, W * 0.128, H * 0.27, a, state);

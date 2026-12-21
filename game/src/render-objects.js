@@ -203,26 +203,33 @@ export function drawRings(ctx, cam, rings, nextIndex, time) {
       screen.forEach(([sx, sy], k) => k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy));
       ctx.closePath(); ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke();
     };
+    // Gate colour by mission kind: gold standard, green low, blue high,
+    // red tight, white drop zone.
+    const PAL = {
+      gold: ['255,170,60', '#ffcf5e'], green: ['80,230,140', '#7dffb0'],
+      blue: ['90,180,255', '#a8dcff'], red: ['255,90,80', '#ffb0a0'],
+      white: ['240,244,255', '#ffffff'],
+    }[ring.kind ?? 'gold'];
     if (done) {
       stroke(tube * 0.7, 'rgba(120,230,170,0.32)');
       stroke(tube * 0.3, 'rgba(210,255,225,0.45)');
     } else if (isNext) {
-      stroke(tube * 3.1, 'rgba(255,160,40,0.20)');
-      stroke(tube * 1.7, 'rgba(255,190,60,0.75)');
-      stroke(tube, '#ffcf5e');
+      stroke(tube * 3.1, `rgba(${PAL[0]},0.20)`);
+      stroke(tube * 1.7, `rgba(${PAL[0]},0.75)`);
+      stroke(tube, PAL[1]);
       stroke(tube * 0.42, '#fff6da');
       // Translucent disc + beacon pillar so the gate reads from far off.
       ctx.beginPath();
       screen.forEach(([sx, sy], k) => k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy));
-      ctx.closePath(); ctx.fillStyle = 'rgba(255,196,80,0.10)'; ctx.fill();
+      ctx.closePath(); ctx.fillStyle = `rgba(${PAL[0]},0.10)`; ctx.fill();
       const groundY = terrainHeight(ring.x, ring.z);
       const topC = toCamera(cam, ring.x, ring.y + ring.radius, ring.z);
       const botC = toCamera(cam, ring.x, groundY, ring.z);
       if (topC[2] > 10 && botC[2] > 10) {
         const [tx, ty] = toScreen(cam, topC), [bx2, by2] = toScreen(cam, botC);
         const beam = ctx.createLinearGradient(tx, ty, bx2, by2);
-        beam.addColorStop(0, 'rgba(255,205,100,0.34)');
-        beam.addColorStop(1, 'rgba(255,205,100,0)');
+        beam.addColorStop(0, `rgba(${PAL[0]},0.34)`);
+        beam.addColorStop(1, `rgba(${PAL[0]},0)`);
         ctx.strokeStyle = beam; ctx.lineWidth = Math.max(3, tube * 0.9);
         ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx2, by2); ctx.stroke();
       }
@@ -233,8 +240,8 @@ export function drawRings(ctx, cam, rings, nextIndex, time) {
           '#ffe9a8', 3.6);
       }
     } else {
-      stroke(tube * 1.5, 'rgba(255,170,70,0.34)');
-      stroke(tube * 0.8, 'rgba(255,205,110,0.85)');
+      stroke(tube * 1.5, `rgba(${PAL[0]},0.34)`);
+      stroke(tube * 0.8, `rgba(${PAL[0]},0.85)`);
     }
   }
 }

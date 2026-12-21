@@ -76,10 +76,17 @@ export function fillPoly(ctx, cam, pts, fill) {
   return camPts.reduce((sum, c) => sum + c[2], 0) / camPts.length;
 }
 
-// Blend an [r,g,b] colour toward the dusk haze by distance — aerial perspective.
+// Blend an [r,g,b] colour toward the haze by distance — aerial perspective.
+// Haze colour and fog density follow the sortie's time of day and weather.
 export const HAZE = [246, 178, 128];
+let fogDensity = 0;
+export function setHaze(rgb, fog = 0) {
+  HAZE[0] = rgb[0]; HAZE[1] = rgb[1]; HAZE[2] = rgb[2];
+  fogDensity = fog;
+}
 export function hazed(rgb, depth, strength = 1) {
-  const t = Math.min(1, Math.pow(Math.max(0, depth) / 5200, 1.35)) * 0.82 * strength;
+  const range = 5200 - fogDensity * 3900;
+  const t = Math.min(1, Math.pow(Math.max(0, depth) / range, 1.35)) * (0.82 + fogDensity * 0.16) * strength;
   const r = Math.round(rgb[0] + (HAZE[0] - rgb[0]) * t);
   const g = Math.round(rgb[1] + (HAZE[1] - rgb[1]) * t);
   const b = Math.round(rgb[2] + (HAZE[2] - rgb[2]) * t);

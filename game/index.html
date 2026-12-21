@@ -3,40 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Amberline — Golden Hour Flight</title>
+<title>Amberline — 6,912 sorties · 12 mission kinds · 6 aircraft · 84 part swaps · 42 faults</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213%22 fill=%22none%22 stroke=%22%23ffb347%22 stroke-width=%224%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/amberline.css">
 </head>
 <body>
 <main id="stage">
   <canvas id="sky-canvas" width="1280" height="800"></canvas>
-  <div id="title-card" class="overlay-card">
-    <p class="eyebrow">AMBER VALLEY AERO CLUB · EST. 1962</p>
+
+  <div id="title-card" class="overlay-card hangar-card">
+    <p class="eyebrow">AMBER VALLEY AERO CLUB · EST. 1962 · RUNWAY 09</p>
     <h1>AMBERLINE</h1>
-    <p class="tagline">Golden-hour ring runs over patchwork fields, a river town
-      and the long shadows of the Amber Hills. Thread every glowing ring,
-      mind your fuel and stall horn, then bring her home to runway 09.</p>
-    <div class="course-row">
-      <button data-course="0" class="course-btn selected">1 · Valley Rings<small>12 rings · gentle</small></button>
-      <button data-course="1" class="course-btn">2 · River Slalom<small>14 rings · low &amp; fast</small></button>
-      <button data-course="2" class="course-btn">3 · Dusk Mail Run<small>16 rings · tight fuel</small></button>
+    <p class="sortie-banner"><b>6,912 sorties</b> · 12 mission kinds · 6 aircraft ·
+      84 part swaps · 42 faults · 24 achievements · 8 weathers · 4 times of day</p>
+
+    <div class="hangar-grid">
+      <section class="hangar-col">
+        <h3>✈ THE FLEET — PICK YOUR AIRCRAFT</h3>
+        <div id="fleet-list" class="fleet-list"></div>
+        <p id="plane-blurb" class="blurb"></p>
+      </section>
+
+      <section class="hangar-col">
+        <h3>◎ TWELVE MISSION KINDS</h3>
+        <div id="mission-list" class="mission-list"></div>
+        <p id="mission-blurb" class="blurb"></p>
+      </section>
+
+      <section class="hangar-col">
+        <h3>☀ TIME OF DAY</h3>
+        <div id="time-list" class="chip-row"></div>
+        <h3>🌦 WEATHER</h3>
+        <div id="weather-list" class="chip-grid"></div>
+        <h3>★ DIFFICULTY</h3>
+        <div id="difficulty-list" class="chip-row"></div>
+        <h3>🔧 HANGAR — 84 PART SWAPS (CLICK TO SWAP)</h3>
+        <div id="parts-list" class="parts-list"></div>
+      </section>
     </div>
-    <button id="fly-button">✈ &nbsp;TAKE OFF</button>
+
+    <div class="takeoff-row">
+      <p id="sortie-summary" class="sortie-summary"></p>
+      <button id="fly-button">✈ &nbsp;TAKE OFF</button>
+    </div>
     <p class="keys-line">W/S pitch · A/D bank · Shift/Ctrl throttle · G gear · C camera ·
-      Space brake · drag mouse to look · P pause · R restart</p>
+      F fault checklist · X spray/drop · Space brake · drag mouse to look · P pause · R restart · M mute</p>
     <p id="best-line" class="best-line"></p>
   </div>
+
   <div id="pause-card" class="overlay-card hidden">
     <h2>PAUSED</h2>
     <p>Engine idling over the Amber Valley.</p>
     <button id="resume-button">RESUME FLIGHT</button>
     <button id="restart-button" class="ghost">RESTART SORTIE</button>
   </div>
+
   <div id="debrief-card" class="overlay-card hidden">
     <h2 id="debrief-title">SORTIE COMPLETE</h2>
     <p id="debrief-body"></p>
     <div id="debrief-stats"></div>
-    <button id="again-button">FLY AGAIN</button>
+    <p id="debrief-build" class="blurb"></p>
+    <button id="again-button">BACK TO THE HANGAR</button>
   </div>
 </main>
 <script type="module" src="src/main.js"></script>

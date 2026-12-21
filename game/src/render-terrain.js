@@ -8,7 +8,10 @@ import { toCamera, toScreen, clipNear, fillPoly, hazed, shade } from './camera.j
 
 const STEP = 150, HALF = 32;                 // 59×59 vertices, ~4.8 km each way
 
-export function drawTerrain(ctx, cam) {
+export function drawTerrain(ctx, cam, env = null) {
+  const sun = env?.sun ?? SUN_DIR;
+  const ambient = env?.time?.ambient ?? [1, 1, 1];
+  const dark = env?.weather?.dark ?? 0;
   const snapX = Math.round(cam.pos[0] / STEP) * STEP;
   const snapZ = Math.round(cam.pos[2] / STEP) * STEP;
   const n = HALF * 2 + 1;
@@ -28,13 +31,14 @@ export function drawTerrain(ctx, cam) {
     const nx = (h00 + h01 - h10 - h11) / (2 * STEP);
     const nz = (h00 + h10 - h01 - h11) / (2 * STEP);
     const inv = 1 / Math.hypot(nx, 1, nz);
-    const lambert = Math.max(0, (-nx * SUN_DIR[0] + SUN_DIR[1] - nz * SUN_DIR[2]) * inv);
+    const lambert = Math.max(0, (-nx * sun[0] + Math.max(sun[1], 0.08) - nz * sun[2]) * inv);
     quads.push({ x0, z0, h00, h10, h01, h11, cx, cz, ch, depth: c[2],
-      light: 0.62 + lambert * 0.85 });
+      light: (0.62 + lambert * 0.85) * (1 - dark * 0.34) });
   }
   quads.sort((a, b) => b.depth - a.depth);
   for (const q of quads) {
-    const base = terrainColour(q.cx, q.cz, q.ch);
+    const raw = terrainColour(q.cx, q.cz, q.ch);
+    const base = [raw[0] * ambient[0], raw[1] * ambient[1], raw[2] * ambient[2]];
     const pts = [
       [q.x0, q.h00, q.z0], [q.x0 + STEP, q.h10, q.z0],
       [q.x0 + STEP, q.h11, q.z0 + STEP], [q.x0, q.h01, q.z0 + STEP],

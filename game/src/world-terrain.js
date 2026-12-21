@@ -70,12 +70,23 @@ export function terrainColour(x, z, h) {
   if (h > 560) return [148, 128, 140];                    // high crags, dusk violet
   if (h > 330) return [116, 118, 78];                     // hill pasture
   if (h > 190) return [104, 128, 64];                     // wooded slopes
-  const fx = Math.floor((x + 9000) / 340), fz = Math.floor((z + 9000) / 340);
-  const pick = FIELD_PALETTE[Math.floor(hash2(fx, fz) * FIELD_PALETTE.length)];
-  let stripe = 0.95 + 0.05 * Math.sin((hash2(fx, fz) > 0.5 ? x : z) / 26);
-  stripe *= 0.96 + hash2(Math.floor(x / 82), Math.floor(z / 82)) * 0.08;
-  const edgeX = Math.abs(((x + 9000) % 340) - 170), edgeZ = Math.abs(((z + 9000) % 340) - 170);
-  if (edgeX > 158 || edgeZ > 158) stripe *= 0.78;        // hedgerow shadow line
+  // Fields lie on a rotated, irregular grid so the valley never reads as a
+  // checkerboard: rotate 23 degrees, vary field size by district, and let
+  // neighbouring fields merge when their hashes agree.
+  const ca = Math.cos(0.4), sa = Math.sin(0.4);
+  const rx = x * ca - z * sa, rz = x * sa + z * ca;
+  const district = hash2(Math.floor((rx + 9000) / 1700), Math.floor((rz + 9000) / 1700));
+  const cell = district < 0.33 ? 230 : district < 0.72 ? 360 : 540;
+  const fx = Math.floor((rx + 9000) / cell), fz = Math.floor((rz + 9000) / (cell * 0.72));
+  const fieldHash = hash2(fx, fz);
+  const pick = FIELD_PALETTE[Math.floor(fieldHash * FIELD_PALETTE.length)];
+  let stripe = 0.93 + 0.07 * Math.sin((fieldHash > 0.5 ? rx : rz) / 24 + fieldHash * 9);
+  stripe *= 0.92 + hash2(Math.floor(x / 64), Math.floor(z / 64)) * 0.16;
+  stripe *= 0.96 + Math.sin(x / 310 + Math.sin(z / 260) * 2.2) * 0.05;
+  const edgeX = Math.abs(((rx + 9000) % cell) - cell / 2);
+  const edgeZ = Math.abs(((rz + 9000) % (cell * 0.72)) - cell * 0.36);
+  const hedged = hash2(fx * 3 + 1, fz * 3 + 2) > 0.3;
+  if (hedged && (edgeX > cell / 2 - 13 || edgeZ > cell * 0.36 - 13)) stripe *= 0.76;
   const townD = Math.hypot(x - WORLD.town.x, z - WORLD.town.z);
   if (townD < 560 && d > 700) {                           // town ground: warm stone
     const t = smooth(560, 380, townD);

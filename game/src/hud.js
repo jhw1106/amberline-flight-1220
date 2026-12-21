@@ -23,17 +23,23 @@ function text(ctx, str, x, y, size, colour = INK, align = 'left', weight = 700) 
 }
 
 // Full HUD for chase view (cockpit view uses its own gauges + slim HUD).
+// state carries env (time/weather/difficulty), fault state and toasts.
 export function drawHud(ctx, W, H, a, state, cam, time, slim = false) {
-  drawCompassTape(ctx, W, a);
+  const mods = state.mods ?? {};
+  drawCompassTape(ctx, W, a, mods.compassDrift ?? 0);
   if (!slim) {
-    drawTape(ctx, 26, H * 0.30, H * 0.40, a.speed * 3.6, 55, 'km/h', 'SPEED', 285);
+    const shownSpeed = Math.max(0, a.speed * 3.6 + (mods.speedErr ?? 0));
+    drawTape(ctx, 26, H * 0.30, H * 0.40, shownSpeed, 55, 'km/h', 'SPEED', 285);
     drawTape(ctx, W - 96, H * 0.30, H * 0.40, a.y, 160, 'm', 'ALT', null);
     drawSystemsPanel(ctx, W, H, a, state);
     drawMinimap(ctx, 96, H - 104, 78, a, state);
+    drawSortiePanel(ctx, W, H, a, state);
   }
   drawScorePanel(ctx, a, state);
   drawDirector(ctx, W, H, a, state, cam, time);
   drawWarnings(ctx, W, H, a, state, time, slim);
+  drawFaultBanner(ctx, W, H, state, time);
+  drawToast(ctx, W, H, state, time);
   if (state.message && time < state.messageUntil) {
     const fade = clamp((state.messageUntil - time) / 0.5, 0, 1);
     ctx.save(); ctx.globalAlpha = fade;
@@ -43,10 +49,10 @@ export function drawHud(ctx, W, H, a, state, cam, time, slim = false) {
   }
 }
 
-function drawCompassTape(ctx, W, a) {
+function drawCompassTape(ctx, W, a, drift = 0) {
   const w = 460, x = W / 2 - w / 2, y = 18, h = 44;
   panel(ctx, x, y, w, h);
-  const hdg = headingDeg(a);
+  const hdg = (headingDeg(a) + drift + 360) % 360;
   ctx.save();
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.clip();
   const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
@@ -93,21 +99,22 @@ function drawTape(ctx, x, y, h, value, span, unit, label, redAbove) {
 }
 
 function drawScorePanel(ctx, a, state) {
-  panel(ctx, 24, 18, 252, 104);
-  text(ctx, state.courseName.toUpperCase(), 42, 46, 15, AMBER, 'left', 800);
+  panel(ctx, 24, 18, 292, 104);
+  const kind = state.course?.kind ? ` · ${state.course.kind.toUpperCase()}` : '';
+  text(ctx, `${state.courseName.toUpperCase()}${kind}`, 42, 46, 13.5, AMBER, 'left', 800);
   text(ctx, `SCORE ${state.score.toLocaleString('en-US')}`, 42, 76, 25, INK, 'left', 800);
   const done = state.rings.filter((r) => r.passed).length;
   text(ctx, `RINGS ${done}/${state.rings.length}`, 42, 102, 15, '#ffd9a0', 'left', 700);
   // Ring progress pips.
   state.rings.forEach((ring, i) => {
     const px = 150 + i * 13.5;
-    if (px > 262) return;
+    if (px > 300) return;
     ctx.fillStyle = ring.passed ? '#51ff9a' : i === state.nextRing ? '#ffcf5e' : 'rgba(255,220,170,0.35)';
     ctx.beginPath(); ctx.arc(px, 96, i === state.nextRing ? 5.4 : 4.2, 0, Math.PI * 2); ctx.fill();
   });
   const t = state.elapsed;
   text(ctx, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`,
-    258, 46, 17, INK, 'right', 700);
+    298, 46, 17, INK, 'right', 700);
 }
 
 function drawSystemsPanel(ctx, W, H, a, state) {
@@ -115,8 +122,9 @@ function drawSystemsPanel(ctx, W, H, a, state) {
   panel(ctx, x, y, w, h);
   text(ctx, 'THROTTLE', x + 18, y + 30, 12, AMBER, 'left', 800);
   bar(ctx, x + 18, y + 38, w - 36, 11, a.throttle, '#ff9a3c');
-  text(ctx, 'FUEL', x + 18, y + 70, 12, a.fuel < 18 ? '#ff8a7a' : AMBER, 'left', 800);
-  bar(ctx, x + 18, y + 78, w - 36, 11, a.fuel / 100, a.fuel < 18 ? '#ff5545' : '#51d88a');
+  const fuelFrac = a.fuel / Math.max(1, a.fuelCap ?? 100);
+  text(ctx, 'FUEL', x + 18, y + 70, 12, fuelFrac < 0.18 ? '#ff8a7a' : AMBER, 'left', 800);
+  bar(ctx, x + 18, y + 78, w - 36, 11, fuelFrac, fuelFrac < 0.18 ? '#ff5545' : '#51d88a');
   const gearTxt = a.gearDown ? 'GEAR ▼ DOWN' : 'GEAR ▲ UP';
   text(ctx, gearTxt, x + w - 18, y + 30, 13, a.gearDown ? '#51ff9a' : '#ffd9a0', 'right', 800);
   const agl = Math.max(0, a.y - terrainHeight(a.x, a.z));
@@ -232,7 +240,61 @@ function drawWarnings(ctx, W, H, a, state, time, slim = false) {
   }
   if (slim) return;
   // Bottom hint bar: controls at a glance.
-  panel(ctx, W / 2 - 330, H - 46, 660, 34, 17);
-  text(ctx, 'W/S pitch · A/D bank · Shift/Ctrl throttle · G gear · C camera · Space brake · P pause',
+  panel(ctx, W / 2 - 380, H - 46, 760, 34, 17);
+  text(ctx, 'W/S pitch · A/D bank · Shift/Ctrl throttle · G gear · C camera · F checklist · X spray · P pause',
     W / 2, H - 24, 13.5, 'rgba(255,233,201,0.92)', 'center', 600);
+}
+
+// Bottom-right sortie card: aircraft, time, weather, wind, score multiplier.
+function drawSortiePanel(ctx, W, H, a, state) {
+  const env = state.env;
+  if (!env) return;
+  const w = 252, h = 104, x = W - 276, y = H - 122;
+  panel(ctx, x, y, w, h);
+  text(ctx, (a.plane?.name ?? 'AMBERLINE').toUpperCase(), x + 18, y + 28, 14, AMBER, 'left', 800);
+  text(ctx, `${env.time.clock} ${env.time.name}`, x + 18, y + 52, 13.5, INK, 'left', 700);
+  text(ctx, env.weather.name, x + 18, y + 74, 13.5, INK, 'left', 700);
+  const [fromDeg, knots] = env.weather.wind;
+  text(ctx, knots ? `WIND ${String(fromDeg).padStart(3, '0')}°/${knots}kt` : 'WIND CALM',
+    x + w - 18, y + 94, 12.5, '#ffd9a0', 'right', 700);
+  text(ctx, `${env.difficulty.name.toUpperCase()} ×${env.mult.toFixed(2)}`,
+    x + w - 18, y + 74, 13, '#ffd9a0', 'right', 800);
+  if (a.inThermal) text(ctx, '▲ THERMAL LIFT', x + 18, y + 94, 12.5, '#7dffb0', 'left', 800);
+  else if (state.trophies !== undefined)
+    text(ctx, `🏆 ${state.trophies}/24`, x + 18, y + 94, 12.5, '#ffd9a0', 'left', 700);
+}
+
+// Fault banner with checklist progress while F is held.
+function drawFaultBanner(ctx, W, H, state, time) {
+  const fault = state.fault?.active;
+  if (!fault) return;
+  const w = 560, x = W / 2 - w / 2, y = H * 0.285;
+  ctx.fillStyle = 'rgba(70,18,18,0.72)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, 58, 12); ctx.fill();
+  ctx.strokeStyle = Math.sin(time * 6) > 0 ? '#ff5545' : 'rgba(255,85,69,0.4)';
+  ctx.lineWidth = 1.6; ctx.stroke();
+  text(ctx, `⚠ ${fault.name.toUpperCase()}`, W / 2, y + 24, 16, '#ffb0a0', 'center', 800);
+  const hint = fault.fixable
+    ? `${fault.checklist} — hold F`
+    : fault.checklist;
+  text(ctx, hint, W / 2, y + 46, 13, INK, 'center', 600);
+  if (state.fault.checklist > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.roundRect(x + 14, y + 50, w - 28, 5, 3); ctx.fill();
+    ctx.fillStyle = '#51ff9a';
+    ctx.beginPath(); ctx.roundRect(x + 14, y + 50, (w - 28) * clamp(state.fault.checklist, 0, 1), 5, 3); ctx.fill();
+  }
+}
+
+// Achievement toast, bottom centre above the hint bar.
+function drawToast(ctx, W, H, state, time) {
+  if (!state.toast || time > state.toastUntil) return;
+  const fade = clamp((state.toastUntil - time) / 0.6, 0, 1);
+  ctx.save(); ctx.globalAlpha = fade;
+  const w = 560, x = W / 2 - w / 2, y = H - 104;
+  ctx.fillStyle = 'rgba(46,32,8,0.78)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, 42, 21); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,207,94,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
+  text(ctx, state.toast, W / 2, y + 28, 16, '#ffe9a8', 'center', 800);
+  ctx.restore();
 }

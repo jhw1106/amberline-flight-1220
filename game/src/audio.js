@@ -81,6 +81,17 @@ export class AmberAudio {
     this.tone(92, 0.7, 0.32, 0.04, 'square');
   }
 
+  // Two-tone caution when a fault springs; a soft arpeggio for a trophy.
+  alarm() {
+    if (!this.ctx) return;
+    [880, 659, 880].forEach((f, i) => this.tone(f, 0.22, 0.12, i * 0.24, 'square'));
+  }
+
+  trophy() {
+    if (!this.ctx) return;
+    [784, 988, 1175].forEach((f, i) => this.tone(f, 0.4, 0.1, i * 0.1, 'sine'));
+  }
+
   fanfare() {
     if (!this.ctx) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.55, 0.15, i * 0.14, 'triangle'));

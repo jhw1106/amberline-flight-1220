@@ -1,6 +1,6 @@
 // input.js — keyboard flight controls and mouse-drag look-around, with
 // clickable HUD-free buttons handled by main.js. Keys are layout-friendly
-// (WASD + arrows both fly).
+// (WASD + arrows both fly; F runs the fault checklist, X sprays/drops).
 
 export class Input {
   constructor(canvas, hooks) {
@@ -53,7 +53,10 @@ export class Input {
       this.lookYaw *= Math.pow(0.12, dt);
       this.lookPitch *= Math.pow(0.12, dt);
     }
-    return { pitch, roll, throttleDelta, brake: k.has(' ') || k.has('b') };
+    return {
+      pitch, roll, throttleDelta, brake: k.has(' ') || k.has('b'),
+      checklist: k.has('f'), spray: k.has('x'),
+    };
   }
 }
 
